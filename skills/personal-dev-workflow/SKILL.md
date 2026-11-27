@@ -2,16 +2,16 @@
 name: personal-dev-workflow
 description: "Run cost-aware multi-agent project work with OpenCode/DeepSeek, Codex, and optional AGY: create an executable task contract, dispatch isolated role sessions, run checks, review independently, and resume from recorded evidence. Use for substantial implementation, investigation, or explicit PDW workflow requests."
 metadata:
-  version: "1.4.0-local"
+  version: "1.5.0-local"
   repository: "https://github.com/satan9394/personal-dev-workflow"
   skill-path: "skills/personal-dev-workflow"
   branch: "main"
-  updated: "2026-10-31"
+  updated: "2026-11-22"
 ---
 
 # Personal Dev Workflow — 可执行的项目协作
 
-版本：1.4.0-local；说明语言：zh-CN。
+版本：1.5.0-local；说明语言：zh-CN。
 
 这是既有 PDW 的项目级升级版：保留契约、验证、交接、有限修复；增加真实 CLI 接力。程序为本 Skill 的 `scripts/pdw.mjs`，以 Skill 的绝对位置调用，不假定当前目录含 scripts。
 
@@ -29,6 +29,12 @@ metadata:
 4. 默认 OC + DeepSeek 扫描与验收准备，Codex 实现，独立 OC + DeepSeek 复核。常规实现可在项目配置把 implement 路由到 OC。需要架构规划时在契约中启用 planner，使用 AGY。不同角色是新会话，不共享长聊天。
 5. 程序实际执行验收命令；失败最多定向修复一次，再失败即停止。遇到范围变化、环境阻塞或不支持的输出协议，保留原始结果并交接，不能凭文字宣布通过。
 6. 查看 `status <id>` 和任务目录的 REPORT.md。想看“现在跑到哪、谁在干、用的什么模型”，用 `view` 起只读看板（默认 8891 端口，前台运行，Ctrl+C 结束）；它只读 `.pdw/tasks/` 与本机 Codex 会话日志，不写盘、不起模型。每个阶段程序自动生成 HANDOFF.md，命令与换对话流程见 [上下文接续](references/runtime.md#上下文接续与文档维护)。中断后用 `resume <id>`；停止用 `cancel <id>`。切会话不重置额度，不通过另建任务规避原任务限额。
+
+## 决策卡与两个只读门
+
+- 占地起步先填 `assets/DECISION.md`：问题、目标形态、范围边界、验收草案、预算与停止条件、留给运行时的假设。填完按卡片末尾的映射表转成契约。
+- `check --from <契约>` 只校验不创建：字段、scope 是否越出项目、命令是否像 shell 串、验收描述是否短到无法判定。退出码 0 才继续 `new`。
+- `verify <id>` 只复核不重跑：状态是否 `accepted_local`、契约是否被改、源码是否漂移、快照覆盖是否为空、检查是否全绿、复核是否覆盖每条验收。退出码 0 才能引用这次通过。
 
 ## 在 Multica 工作区里使用时
 

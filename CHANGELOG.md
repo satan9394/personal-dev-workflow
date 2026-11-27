@@ -3,9 +3,27 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [main] — 2026-11-22 — Contract gate, evidence gate, host guard
+
+> 研究包 `1.5.0-local`（`b8c71b23…`，12 文件）。本版与上游逐字节一致，不再保留下游补丁。
+
+### Skill content
+
+- **`check --from <contract>`**：只读契约门，不建任务。拦绝对路径与 `..`、拦把 shell 串当 executable 的命令、拦短到无法判定的验收描述；未知顶层键只警告。退出码 0 才允许 `new`。
+- **`verify <id>`**：只读证据门，不重跑。逐项给出契约是否被改、源码是否漂移、快照覆盖是否为空、每个检查的退出码、复核是否覆盖全部验收；任一项不成立即 `verdict=fail` 与退出码 1。
+- **宿主闸门**：配置新增 `host: auto|local|multica`。`auto` 下探测到非空 `MULTICA_*` 即拒绝 `run/resume/demo`，`status`/`check`/`verify` 不受影响；避免 squad 与 PDW 双调度。
+- **`assets/DECISION.md`**：六栏决策卡（问题、目标形态、范围边界、验收草案、预算与停止条件、运行时假设）加到契约字段的映射表。
+- 版本 `1.4.0-local` → `1.5.0-local`；文件 11 → 12；用例 64 → 67（新增契约门、证据门、宿主拒跑三例）。
+
+### Distribution
+
+- 上游 `pack-release` 产出 12 文件、ZIP CRC 通过；本仓整份落地后 `validate-skills` 通过。
+- `DEPLOYMENT.md` §1 文件数 12；§3 改为“1.5.0 起无下游差异”，旧版探测差异降为历史参考。
+
+
+
+
 ## [main] — 2026-11-17 — Run under junctions, and document the real distribution chain
-
-
 
 ### Codex models
 

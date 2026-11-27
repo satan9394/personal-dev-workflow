@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { findExecutable, invocation, parseResult, resultSchema, modelPromptContext, validateProfile, modelSettings } from './drivers.mjs';
 
 const skillRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const version = '1.4.0-local';
+const version = '1.5.0-local';
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -206,7 +206,8 @@ function validateContract(task) {
 }
 
 const configSchemaVersion = 1;
-const configKeys = ['schema_version', 'roles', 'limits', 'cost'];
+const configKeys = ['schema_version', 'roles', 'limits', 'cost', 'host'];
+const configHosts = ['auto', 'local', 'multica'];
 /** `repair` is not a config role: `runTask` maps it to `implement`. */
 const configRoles = ['scan', 'test-plan', 'implement', 'review', 'planner'];
 const profileKeys = ['backend', 'executable', 'model', 'args', 'standalone', 'reasoning_effort', 'prompt_guidance'];
@@ -237,7 +238,78 @@ function configFor(store) {
   }
   if (![0, 1].includes(config.limits.max_repairs)) throw new Error('max_repairs must be 0 or 1');
   assertKnownKeys(config.cost, costKeys, 'cost');
+  if (config.host !== undefined && !configHosts.includes(config.host)) throw new Error(`Unsupported host ${JSON.stringify(config.host)}; supported: ${configHosts.join(', ')}`);
   return config;
+}
+
+/**
+ * Multica runs every agent under environment keys beginning with MULTICA_. A task started there
+ * must not also start PDW's own relay: two dispatchers on one task fight over the same scope.
+ */
+function multicaContext() {
+  return Object.keys(process.env).find(key => key.startsWith('MULTICA_') && process.env[key]) ?? null;
+}
+
+function assertRunHost(store) {
+  const host = configFor(store).host ?? 'auto';
+  if (host === 'multica') throw new Error('PDW run is disabled in a Multica workspace (config host=multica): the squad owns dispatch. Use check/verify, or set host=local on a standalone machine.');
+  const detected = host === 'auto' ? multicaContext() : null;
+  if (detected) throw new Error(`PDW run is disabled under Multica (detected ${detected}): the squad owns dispatch. Use check/verify, or set host=local only on a standalone machine.`);
+}
+
+/** Read-only contract gate: same rules as new/plan, plus warnings a person can judge before dispatch. */
+function checkContract(from) {
+  const file = path.resolve(from);
+  const errors = [], warnings = [];
+  let task;
+  try { task = read(file); } catch (error) { return { valid: false, file, errors: [`Contract is not readable JSON: ${error.message}`], warnings, summary: null }; }
+  try { validateContract(task); } catch (error) { errors.push(error.message); }
+  if (task && typeof task === 'object' && !Array.isArray(task)) {
+    const known = ['goal', 'mode', 'scope', 'acceptance', 'checks', 'planner', 'kind', 'budget', 'notes'];
+    for (const key of Object.keys(task)) if (!known.includes(key)) warnings.push(`Unknown contract key is ignored by the runtime: ${key}`);
+  }
+  for (const item of task?.scope ?? []) {
+    if (typeof item === 'string' && (path.isAbsolute(item) || item.split(/[\\/]/).includes('..'))) errors.push(`Scope must stay inside the project: ${item}`);
+  }
+  for (const check of task?.checks ?? []) {
+    if (typeof check.command === 'string' && /[<>|&;]/.test(check.command)) warnings.push(`Check ${check.id}: command looks like a shell string; pass a bare executable and put the rest in args`);
+  }
+  for (const item of task?.acceptance ?? []) {
+    if (typeof item.description === 'string' && item.description.trim().length < 8) warnings.push(`Acceptance ${item.id}: description is too short to be judged later`);
+  }
+  return {
+    valid: errors.length === 0, file, errors, warnings,
+    summary: task ? { goal: task.goal, mode: task.mode, scope: (task.scope ?? []).length, acceptance: (task.acceptance ?? []).length, checks: (task.checks ?? []).length } : null,
+    next: errors.length ? 'Fix the listed errors before new/plan/run.' : 'node pdw.mjs new --from <contract.json>',
+  };
+}
+
+/** Read-only evidence gate: can the recorded pass still be trusted against the current tree? */
+function verifyTask(ws, id) {
+  const files = taskFiles(ws.store, id);
+  const state = read(files.state);
+  const task = read(files.contract);
+  const schema = Number(state.schema_version ?? 1);
+  const current = snapshot(state.project ?? ws.work, task.scope);
+  const contractCurrent = hash(fs.readFileSync(files.contract)) === state.contract_hash;
+  const evidenceCurrent = observed(current, schema) === state.artifact && contractCurrent;
+  const coverage = current.coverage ?? { source: 'unavailable', file_count: null };
+  const failedChecks = (state.checks ?? []).filter(check => check.exit_code !== 0).map(check => ({ id: check.id, exit_code: check.exit_code }));
+  const reviewEntry = Object.entries(state.roles ?? {}).filter(([name]) => name.startsWith('review-')).at(-1)?.[1];
+  const reviewCovers = reviewEntry?.result ? verifyReview(task, reviewEntry.result) : false;
+  const reasons = [];
+  if (state.status !== 'accepted_local') reasons.push(`status is ${state.status}, not accepted_local`);
+  if (!contractCurrent) reasons.push('contract changed after the run');
+  if (!evidenceCurrent) reasons.push('source changed since the evidence was produced');
+  if (!coverage || coverage.source === 'unavailable' || coverage.file_count === 0) reasons.push('snapshot coverage is empty; the evidence cannot be trusted');
+  if (failedChecks.length) reasons.push('checks failed: ' + failedChecks.map(check => check.id).join(', '));
+  if (!reviewCovers) reasons.push('the last review did not cover every acceptance id with concrete evidence');
+  return {
+    id, status: state.status, verdict: reasons.length ? 'fail' : 'pass', reasons,
+    contract_current: contractCurrent, evidence_current: evidenceCurrent, snapshot_coverage: coverage,
+    checks: (state.checks ?? []).map(check => ({ id: check.id, exit_code: check.exit_code })),
+    review_covers_acceptance: reviewCovers,
+  };
 }
 
 /** The host OpenCode config, or null when the file is missing or unreadable (JSONC included). */
@@ -730,7 +802,7 @@ async function main(argv) {
     console.log(JSON.stringify({ installed: target, launcher, initialized: true, next: 'Ask your coding agent: use PDW to complete <goal>. Or run ./pdw.ps1 doctor' }, null, 2)); return;
   }
   if (command === 'help' || !command) {
-    console.log(`PDW ${version}: init | doctor | demo | new --from <contract.json> | plan <id> | run <id> | resume <id> | status [id] | handoff <id> | cancel <id> | view [--port <n>] [--open] | install --project <existing-dir>\nAll commands accept --project <dir>. In a linked worktree the code root is that worktree while state stays in the main checkout; commits are allowed on the task branch only. demo invokes configured models for a read-only audit. view serves a read-only local dashboard. No dependency installation, push, publish or destructive cleanup.`); return;
+    console.log(`PDW ${version}: init | doctor | demo | check --from <contract.json> | new --from <contract.json> | plan <id> | run <id> | resume <id> | verify <id> | status [id] | handoff <id> | cancel <id> | view [--port <n>] [--open] | install --project <existing-dir>\nAll commands accept --project <dir>. check validates a contract without creating anything; verify re-checks a finished task's evidence against the current tree. In a linked worktree the code root is that worktree while state stays in the main checkout; commits are allowed on the task branch only. run refuses under Multica (the squad owns dispatch); set host=local only on a standalone machine. demo invokes configured models for a read-only audit. view serves a read-only local dashboard. No dependency installation, push, publish or destructive cleanup.`); return;
   }
   if (command === 'view') {
     // 只读看板：读取 .pdw/tasks 与本机 Codex 用量，不写盘、不起模型。
@@ -743,6 +815,7 @@ async function main(argv) {
   const ws = workspace(project);
   const { work: root, store } = ws;
   if (command === 'demo') {
+    assertRunHost(store);
     initialize(root);
     const created = createTask(ws, path.join(skillRoot, 'assets', 'audit-task.json'));
     console.log(`Read-only live demo: ${created.id}`);
@@ -752,7 +825,16 @@ async function main(argv) {
   }
   if (command === 'doctor') { const report = doctor(ws); console.log(JSON.stringify(report, null, 2)); process.exitCode = report.roles.filter(r => r.role !== 'planner').every(r => r.ready) ? 0 : 1; return; }
   if (command === 'new') { const from = flag('--from'); if (!from) throw new Error('new requires --from <contract.json>; the Skill prepares this contract for the user'); console.log(JSON.stringify(createTask(ws, from), null, 2)); return; }
+  if (command === 'check') {
+    const from = flag('--from');
+    if (!from) throw new Error('check requires --from <contract.json>');
+    const report = checkContract(from);
+    console.log(JSON.stringify(report, null, 2));
+    process.exitCode = report.valid ? 0 : 1;
+    return;
+  }
   const id = args.shift();
+  if (command === 'verify' && !id) throw new Error('verify requires a task id; run status to list tasks');
   if (command === 'status' && !id) {
     const tasksDir = path.join(store, 'tasks');
     const names = fs.existsSync(tasksDir) ? fs.readdirSync(tasksDir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : [];
@@ -768,6 +850,7 @@ async function main(argv) {
     console.log(JSON.stringify(tasks, null, 2)); return;
   }
   const files = taskFiles(store, id);
+  if (command === 'verify') { const report = verifyTask(ws, id); console.log(JSON.stringify(report, null, 2)); process.exitCode = report.verdict === 'pass' ? 0 : 1; return; }
   if (command === 'handoff') { console.log(JSON.stringify(writeHandoff(ws, id), null, 2)); return; }
   if (command === 'status') { const state = read(files.state), current = snapshot(state.project ?? root, read(files.contract).scope); console.log(JSON.stringify({ ...state, evidence_current: observed(current, state.schema_version) === state.artifact, snapshot_coverage: current.coverage }, null, 2)); return; }
   if (command === 'plan') {
@@ -781,6 +864,7 @@ async function main(argv) {
   }
   if (command === 'cancel') { const state = read(files.state); if (state.status !== 'running') throw new Error('No running task to cancel; inspect status/resume'); write(files.cancel, { requested_at: stamp() }); console.log('Cancellation requested; wait for state.active=[] before resuming'); return; }
   if (command === 'run' || command === 'resume') {
+    assertRunHost(store);
     const state = await runTask(ws, id, command === 'resume'); console.log(JSON.stringify({ id, status: state.status, failure: state.failure, report: path.join(files.dir, 'REPORT.md') }, null, 2)); process.exitCode = state.status === 'accepted_local' ? 0 : 1; return;
   }
   throw new Error(`Unknown command: ${command}`);

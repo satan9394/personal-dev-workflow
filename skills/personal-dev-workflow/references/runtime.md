@@ -1,4 +1,4 @@
-# PDW 1.4.0 本地运行工具
+# PDW 1.5.0 本地运行工具
 
 仅依赖 Node.js 18+ 与已经安装、登录的 CLI；代码使用 Node 标准库，沿用 PDW 的 JavaScript 脚本形式，不安装 TypeScript/Next.js 或新依赖。
 
@@ -195,7 +195,7 @@ node --test <本Skill>/scripts/drivers.test.mjs
 
 本 Skill 的更新以公开仓库为准，不以任何本机目录为准。
 
-- 源：本 Skill `SKILL.md` frontmatter `metadata` 里的 `repository`，分支 `main`（滚动），路径 `skills/personal-dev-workflow/`（11 个文件，行尾统一 LF）：`SKILL.md`、`agents/openai.yaml`、`assets/{audit-task.json,viewer.html}`、`references/runtime.md`、`scripts/{drivers,drivers.test,pdw,pdw.test,update,viewer}.mjs`。
+- 源：本 Skill `SKILL.md` frontmatter `metadata` 里的 `repository`，分支 `main`（滚动），路径 `skills/personal-dev-workflow/`（12 个文件，行尾统一 LF）：`SKILL.md`、`agents/openai.yaml`、`assets/{audit-task.json,DECISION.md,viewer.html}`、`references/runtime.md`、`scripts/{drivers,drivers.test,pdw,pdw.test,update,viewer}.mjs`。
 - 一条命令自更新（推荐）：在项目根执行 `node .agents/skills/personal-dev-workflow/scripts/update.mjs --project <项目根>`；`--dry-run` 只看差异不写盘，`--json` 只输出摘要；`--mirror <目录>` 同时刷新第二份副本（见下）。
   1. 取远端到 `<项目>/.pdw/update-cache/<时间戳>/source`，`git clone --depth 1 --branch main` 并强制 `core.autocrlf=false`，保证比对与写盘不受操作者 Git 行尾设置影响；该缓存不自动清理。
   2. 逐字节比对整份技能目录（缺文件或散列不同都算差异）；本地多出的文件只报告、不删除。
@@ -205,3 +205,11 @@ node --test <本Skill>/scripts/drivers.test.mjs
 - 自更新**只动技能文件**：模型、思考档位（`reasoning_effort` / `model#variant`）、调用上限与 `prompt_guidance` 属**项目级配置**，改前必须先给出 diff 并等用户明确确认；本程序不会改它们。
 - `--mirror <目录>`：把另一份技能副本（如多个 agent 共用的技能根）一并对齐到远端字节。镜像必须已存在，且不能与已安装的技能目录互相包含；镜像里多出的文件只报告、不删除；镜像落后时即使本副本已是最新也会被修好，覆盖前同样备份到 `.pdw/skill-upgrade-<日期>/personal-dev-workflow-pre-<版本>-mirror/`。写成 `--mirror` 一次，比"更新完再手工拷一遍"可靠——后者漏拷时没有任何报错。
 - 不要改本机镜像当"真身"；镜像只是公开仓库的下游副本。
+
+## 宿主闸门与两个只读命令（1.5.0-local）
+
+- 配置新增可选键 `host`：`auto`（默认）| `local` | `multica`。`auto` 下只要环境里存在任一非空的 `MULTICA_*` 变量，就判为 Multica 宿主。
+- Multica 宿主内 `run` / `resume` / `demo` 直接拒绝并返回非零：squad 已经拥有派发权，两套调度同开会让同一任务被派两次。`status` / `handoff` / `check` / `verify` 不受限制。确实要在该机器上单机接力，才把 `host` 设为 `local`。
+- `check --from <契约>`：只读校验，不建任务。除契约必需字段外，检查 scope 不得是绝对路径或含 `..`、命令不得是 shell 串（应拆成 executable + args）、验收描述不得短到无法判定；未知顶层键只警告。退出码 0 才允许 `new`。
+- `verify <id>`：只读复核，不重跑。逐项给出 `contract_current`、`evidence_current`、`snapshot_coverage`、每个检查的退出码、复核是否覆盖全部验收；任一项不成立即 `verdict=fail` 且退出码 1。它回答的是"这次通过现在还能不能引用"，不是"代码是否正确"。
+- 决策卡模板在 `assets/DECISION.md`：六栏（问题、目标形态、范围边界、验收草案、预算与停止条件、运行时假设），末尾附到契约字段的映射表。它是给人填的，不是第二个 schema。

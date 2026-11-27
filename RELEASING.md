@@ -39,8 +39,8 @@ git commit -m "feat(skill): import research <version> …"
 git push origin main
 # 5. 刷新分发链：丙区（GitHub main 的本地镜像）→ 中央副本（agent 读位）→ verify-distribution
 #    push 完成后 clone --depth 1 --branch main 取远端子路径 skills/personal-dev-workflow/，
-#    与丙区那 11 个文件逐文件比 sha256：无差异什么都不改；有差异才先备份再整份覆盖。
-#    然后把丙区 11 个文件覆盖到中央副本，跑 node scripts/verify-distribution.mjs（differing=0）。
+#    与丙区那 12 个文件逐文件比 sha256：无差异什么都不改；有差异才先备份再整份覆盖。
+#    然后把丙区 12 个文件覆盖到中央副本，跑 node scripts/verify-distribution.mjs（differing=0）。
 #    命令与边界见 DEPLOYMENT.md §5.1（丙区不是 agent 读位）
 ```
 

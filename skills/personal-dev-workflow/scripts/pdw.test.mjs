@@ -822,6 +822,40 @@ await test('a junction to the skill runs the same CLI instead of exiting silentl
   assert.ok(viaLink.stdout.includes(t.id));
 });
 
+await test('check accepts a complete contract and rejects one without checks', () => {
+  const t = setup('check-contract');
+  const report = JSON.parse(command(t.root, ['check', '--from', path.join(t.root, '.pdw', 'input.json')], 0).stdout);
+  assert.equal(report.valid, true);
+  const broken = { ...JSON.parse(fs.readFileSync(path.join(t.root, '.pdw', 'input.json'), 'utf8')), checks: [] };
+  const file = path.join(evidence, 'check-broken.json'); fs.writeFileSync(file, JSON.stringify(broken));
+  const refused = command(t.root, ['check', '--from', file], 1);
+  const body = JSON.parse(refused.stdout);
+  assert.equal(body.valid, false);
+  assert.ok(body.errors.join(' ').includes('real check'), body.errors.join(' '));
+});
+
+await test('verify fails before the run and passes after an accepted run', () => {
+  const t = setup('verify-task');
+  const before = JSON.parse(command(t.root, ['verify', t.id], 1).stdout);
+  assert.equal(before.verdict, 'fail');
+  assert.ok(before.reasons.join(' ').includes('status is ready'));
+  command(t.root, ['run', t.id], 0);
+  const after = JSON.parse(command(t.root, ['verify', t.id], 0).stdout);
+  assert.equal(after.verdict, 'pass', after.reasons.join(' '));
+  assert.equal(after.evidence_current, true);
+});
+
+await test('run is refused under Multica while status stays available', () => {
+  const t = setup('host-guard');
+  const refused = command(t.root, ['run', t.id], 1, { MULTICA_WORKSPACE_ID: 'fixture' });
+  assert.ok(refused.stderr.includes('disabled under Multica'), refused.stderr);
+  command(t.root, ['status'], 0, { MULTICA_WORKSPACE_ID: 'fixture' });
+  t.config.host = 'multica';
+  fs.writeFileSync(path.join(t.root, '.pdw', 'config.json'), JSON.stringify(t.config));
+  const configured = command(t.root, ['run', t.id], 1);
+  assert.ok(configured.stderr.includes('host=multica'), configured.stderr);
+});
+
 fs.writeFileSync(path.join(evidence, 'results.json'), JSON.stringify({ scope: 'Fixture CLI orchestration, not live provider integration', outcomes }, null, 2));
 console.log(JSON.stringify({ evidence, passed: outcomes.filter(o => o.result === 'PASS').length, failed: outcomes.filter(o => o.result === 'FAIL').length }));
 process.exitCode = outcomes.some(o => o.result === 'FAIL') ? 1 : 0;

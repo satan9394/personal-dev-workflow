@@ -24,7 +24,7 @@
 
 | 事实 | 值 |
 | --- | --- |
-| 技能文件数 | 11（`skills/personal-dev-workflow/` 递归） |
+| 技能文件数 | 12（`skills/personal-dev-workflow/` 递归） |
 | 丙区 | `~\.agents_four_skills\personal-dev-workflow`，skills-manager 的 `local` 源，**不是** agent 读位；只刷它对任何 agent 都不生效 |
 | 中央副本 | `~\.skills-manager\skills\personal-dev-workflow`，各 agent 读到的就是这份 |
 | junction | 11 条，全部指向中央副本：`~\.claude\skills`、`~\.codex\skills`、`~\.config\opencode\skills`、`~\.copilot\skills`、`~\.cursor\skills`、`~\.dsh\skills`、`~\.gemini\antigravity\skills`、`~\.kimi-code\skills`、`~\.minimax\skills`、`~\.omp\agent\skills`、`~\.pi\agent\skills` |
@@ -49,7 +49,7 @@
   边界全文见本地治理目录的 `SKILL-BOUNDARIES-AGENTS-FOUR-SKILLS.md`。
 ## 2. 版本口径
 
-- 发布号 = `package.json` 的 `version`（现 `2.0.1`，**不再变动**）；研究版 = `pdwSkillVersion`（现 `1.4.0-local`）。
+- 发布号 = `package.json` 的 `version`（现 `2.0.1`，**不再变动**）；研究版 = `pdwSkillVersion`（现 `1.5.0-local`）。
 - **不发版本**：不打 tag、不发 GitHub Release、不推 npm；分发口径 = `main` 滚动（见 `RELEASING.md`）。
 - Skill `SKILL.md` frontmatter = `name` + `description` + 出处 `metadata`（`version` / `repository` / `skill-path` /
   `branch` / `updated`；`metadata` 是 Agent Skills 规范认可的字段），正文写研究版；`argument-hint` 这类
@@ -62,17 +62,16 @@
 ## 3. 与研究发布包的关系（**以研究包为准**，2026-10-17 起）
 
 研究项目（下文记作 `<research-repo>`）是上游，交付包在 `artifacts/releases/<version>/`
-（ZIP + `manifest.json`，逐文件 SHA-256）。当前上游版本 = **`1.4.0-local`**（`91e2f751…`，11 文件）——
+（ZIP + `manifest.json`，逐文件 SHA-256）。当前上游版本 = **`1.5.0-local`**（`b8c71b23…`，12 文件）——
 工作树附着模式；上一代 `1.3.3-local` 经四次就地重切（`25da41f8…` → `38167ace…` → `e61a3307…` →
 `1479e0a1…` → `0e70e78e…`），各代包字节都在本仓库 `.pdw/upstream-package-prepack/`
 （`…-pre-repack-20261017.zip` / `…-pre-repack2-20261018.zip` / `…-pre-repack3-20261024.zip` /
 `…-pre-repack4-20261026.zip`）留档。
 
 - **规则：以研究包为准做适配**（2026-10-17 用户口径，取代先前"只作对照基准、不覆盖"）。
-  适配 = 包内容原样落地 + **只保留仓库布局所必需的改动**：
-  1. `scripts/drivers.test.mjs`、`scripts/pdw.test.mjs` 各一处路径探测（仓库布局 3 层 / 安装布局 4 层），
-     否则测试会把证据写进 `<projects-root>/.pdw`；这是**唯一**的下游差异（11 个文件里只有这两个各差 1 行）；
-  2. 行尾：上游包自 2026-10-17 重切起已统一 LF，行尾不再是差异项。
+  适配 = 包内容原样落地。**1.5.0-local 起分发仓与上游逐字节一致**：两处测试的布局探测已在上游统一，
+  不再有下游补丁；历史上的 1.4.0 及以前曾各差 1 行（仓库布局 3 层 / 安装布局 4 层）。
+  行尾：上游包自 2026-10-17 重切起已统一 LF，行尾不是差异项。
 - **新能力一律先在上游实现（出新包或按 §4 步骤 1 重切），再适配过来**——2026-10-17 已按此落地：
   快照两道防线（工作树必须是项目根、读不出内容即拒绝写空基线）与技能内 `scripts/update.mjs` 都先在研究位实现。
   这类能力若要保留，**不要**在本仓库反向补丁。
@@ -120,7 +119,7 @@ Copy-Item 'skills\personal-dev-workflow\*' "$env:USERPROFILE\.skills-manager\ski
 node scripts\verify-distribution.mjs
 ```
 
-参考值（2026-10-31 `1.4.0-local` 首次出包后，sha256 前 10 位；内容变动时同步更新）：
+历史参考值（2026-10-31 `1.4.0-local` 首次出包后，sha256 前 10 位）。**1.5.0-local 起 12 个文件与上游逐字节一致，下表仅供追溯旧版**：
 
 | 文件 | 上游 1.4.0 包 | 本项目 / 丙区 |
 | --- | --- | --- |
@@ -136,8 +135,8 @@ node scripts\verify-distribution.mjs
 | scripts/drivers.test.mjs | `dc6ecbc0…` | `376b010c…`（改一处：仓库布局探测） |
 | scripts/pdw.test.mjs | `7e235e54…` | `3b9d309f…`（改一处：仓库布局探测） |
 
-**期望的比对结论**：11 个文件里只有 `scripts/drivers.test.mjs`、`scripts/pdw.test.mjs` 各差 1 行（布局探测），
-其余逐字节相同。
+**1.4.0 的历史比对结论**：11 个文件里只有 `scripts/drivers.test.mjs`、`scripts/pdw.test.mjs` 各差 1 行（布局探测），
+其余逐字节相同。**1.5.0-local 起无差异**，见上。
 
 上游重切同版本号的打包命令（在研究位执行）：`python scripts\pack-release.py`——版本号默认取技能 frontmatter 的
 `metadata.version`（`--version` 可覆盖，`--dry-run` 只列文件），它重建 ZIP、`manifest.json` 与
@@ -162,7 +161,7 @@ node scripts\verify-distribution.mjs
   手工改动会在下次同步被覆盖，且期间是静默漂移。新增/改名技能只需同步名册
   `stars-scan\curated\personal-skills.json`。
 - 验证：`node scripts/verify-distribution.mjs`（只读，零依赖；逐文件 sha256 比丙区、中央副本与 11 个 junction），
-  输出末行 `source=11 mirror=11 targets=11 differing=0 missing=0` 才算三处一致。
+  输出末行 `source=12 mirror=12 targets=11 differing=0 missing=0` 才算三处一致。
 - **库里记录仍在**（见 §1 的 id）：但 PATH 上没有 `skills` CLI，中央副本只能人工覆盖——
   **不要**用 `skills update` / `skills deploy` / `npx skills add` 处理它，也不要手工改 DB。
 
@@ -183,7 +182,7 @@ node <skill>/scripts/pdw.mjs install --project <项目绝对路径>
 1. 备份旧副本（进 `.pdw/skill-upgrade-<日期>/` 或项目自己的证据位，不放回收站就算备份）；
 2. 对比：确认旧副本是否有项目本地改动（与原发布包逐文件散列比），有则单独保存差异；
 3. 移走旧目录（**回收站**，不彻底删除）；
-4. 装入新版：从**源**（GitHub `main` 子路径，或本机丙区镜像，见 §7）逐文件复制全部 11 个文件（保留 `agents/`、`assets/`、`references/`、`scripts/` 四层）；**或**直接跑技能自带的 `node .agents/skills/personal-dev-workflow/scripts/update.mjs --project <项目>`（它自带备份与原子替换，见 §7）；
+4. 装入新版：从**源**（GitHub `main` 子路径，或本机丙区镜像，见 §7）逐文件复制全部 12 个文件（保留 `agents/`、`assets/`、`references/`、`scripts/` 四层）；**或**直接跑技能自带的 `node .agents/skills/personal-dev-workflow/scripts/update.mjs --project <项目>`（它自带备份与原子替换，见 §7）；
 5. **保留项目自己的 `.pdw/config.json`**——里面是该项目的角色/模型/可执行文件路径，属项目级设置，
    任何情况下不得用默认值覆盖；
 6. 跑 `node <skill>/scripts/pdw.mjs doctor --project <项目>` 复核，证据留在该项目的 `.pdw/`；
@@ -199,9 +198,9 @@ foreach ($r in "$env:USERPROFILE\.claude\skills","$env:USERPROFILE\.config\openc
 # 3) 仓库与丙区逐文件散列一致（逐字节比，行尾均为 LF）
 ```
 
-- 逐文件散列：仓库 `skills/personal-dev-workflow/` 与丙区、中央副本的 11 个文件应逐字节一致（行尾均为 LF）；
+- 逐文件散列：仓库 `skills/personal-dev-workflow/` 与丙区、中央副本的 12 个文件应逐字节一致（行尾均为 LF）；
   `verify-distribution` 末行给出 `differing=0 missing=0` 才算过。
-- 项目副本：11 文件与丙区一致 + 该项目 `.pdw/config.json` 前后哈希不变 + doctor 通过。
+- 项目副本：12 文件与丙区一致 + 该项目 `.pdw/config.json` 前后哈希不变 + doctor 通过。
 - **能证明的边界**：文件层与配置层可证；客户端里"skill 究竟有没有被列出/加载"要各自打开一次才算实测——
   OpenCode 可用 `opencode api get /api/skill` 复算，DSH 需在其会话里确认。2026-10-17 用户决定本轮不做客户端实测，
   因此 oc/dsh 两处仅"配置层已验证"，客户端层是**已知未验项**（不是已验证）；cc/agy 按设计就是按需直读。
@@ -216,14 +215,14 @@ foreach ($r in "$env:USERPROFILE\.claude\skills","$env:USERPROFILE\.config\openc
 
 **本机曾配置的读取位与项目副本清单属本机信息，见本地治理笔记**；本节只保留中性口径与可迁移的流程教训。
 
-**丙区是 skills-manager 的 local 源，不是 agent 的读位**：`~\.agents_four_skills\personal-dev-workflow`（11 文件，与仓库逐字节一致、行尾全 LF）
+**丙区是 skills-manager 的 local 源，不是 agent 的读位**：`~\.agents_four_skills\personal-dev-workflow`（12 文件，与仓库逐字节一致、行尾全 LF）
 在 `skills-manager.db` 里登记为 `source_type=local` 的 `source_ref`；agent 真正读到的是它复制出来的**中央副本**
 `~\.skills-manager\skills\personal-dev-workflow`，而各 agent 技能目录里是**指向中央副本的 junction**（11 条，见 §1）。
 项目级同步源与此不同：见 §7（GitHub main）；**每个 agent 的读法定义见 §1，此处不重复**。
 本技能在库里的记录仍在（`id=d3669121-c7d7-440a-b34e-b9fff375b582`）；dsh 原来的 2.0.0 真副本备份在本仓库
 `.pdw/migrations/dsh-skill-copy-2.0.0-20261017/`（已进回收站）。
 
-**丙区定位 = GitHub `main` 的本地镜像**（2026-10-17 定）：丙区那 11 个文件的权威来源是
+**丙区定位 = GitHub `main` 的本地镜像**（2026-10-17 定）：丙区那 12 个文件的权威来源是
 `https://github.com/satan9394/personal-dev-workflow` 的 `main` 分支子路径 `skills/personal-dev-workflow/`。
 **不要把丙区当作独立真身去改**——要改技能本体只改本仓库的 `skills/personal-dev-workflow/`（第 6 节第 9 条），
 丙区随"push 后再取远端"被动跟进。每次分发仓库 `push` 之后的刷新步骤（只读比对 → 有差异才覆盖）：
@@ -233,11 +232,11 @@ foreach ($r in "$env:USERPROFILE\.claude\skills","$env:USERPROFILE\.config\openc
 $tmp = "$env:TEMP\pdw-gh-mirror"
 # 目录已存在时先进回收站（删除铁律），或换一个新目录名
 git clone --depth 1 --branch main https://github.com/satan9394/personal-dev-workflow $tmp
-# 2) 逐文件比对 $tmp\skills\personal-dev-workflow\ 的 11 个文件与丙区（sha256 + 行尾 LF）
+# 2) 逐文件比对 $tmp\skills\personal-dev-workflow\ 的 12 个文件与丙区（sha256 + 行尾 LF）
 #    SKILL.md、agents/openai.yaml、assets/{audit-task.json,viewer.html}、references/runtime.md、
 #    scripts/{drivers.mjs,drivers.test.mjs,pdw.mjs,pdw.test.mjs,update.mjs,viewer.mjs}
 # 3) 无差异 → 什么都不改（不备份也不覆盖）；有差异才覆盖：
-#    先把丙区现有 11 文件**复制**备份到本仓库 .pdw\skill-mirror-backup-<YYYYMMDD>\
+#    先把丙区现有 12 文件**复制**备份到本仓库 .pdw\skill-mirror-backup-<YYYYMMDD>\
 #    （复制、不移动、不删除），再用远端内容整份覆盖丙区，行尾统一 LF，并保留四层目录结构
 ```
 
@@ -312,7 +311,7 @@ model-infra-kit `AGENTS.md` 里那条带日期的 2026-10-16 验证记录）保�
 
 ```powershell
 # 1) 刷丙区（上面那段：从 GitHub main 取远端，逐文件比对，有差异才覆盖）
-# 2) 把丙区的 11 个文件覆盖到中央副本（先复制备份，再整份覆盖，行尾 LF）
+# 2) 把丙区的 12 个文件覆盖到中央副本（先复制备份，再整份覆盖，行尾 LF）
 $src = "$env:USERPROFILE\.agents_four_skills\personal-dev-workflow"
 $dst = "$env:USERPROFILE\.skills-manager\skills\personal-dev-workflow"
 $bak = ".pdw\skill-mirror-backup-<YYYYMMDD>\central"
@@ -349,7 +348,7 @@ node scripts\verify-distribution.mjs
 
 每个长期项目里那份副本的固定形态：
 
-- 位置：`<项目>/.agents/skills/personal-dev-workflow/`，内容 = 源（GitHub `main`）的 11 文件，**逐字节一致、行尾 LF**；
+- 位置：`<项目>/.agents/skills/personal-dev-workflow/`，内容 = 源（GitHub `main`）的 12 文件，**逐字节一致、行尾 LF**；
 - 项目自己的 `.pdw/config.json` **保持不动**（角色/模型/exe 路径属项目）；
 - 项目 `AGENTS.md` 里有 **`<!-- pdw-skill-sync -->` 块**，写明唯一技能源、"更"的执行流程，以及**改 `.pdw/config.json` 前必须先经用户确认**这条硬规则（四处块文本一致，见下）。
 
@@ -358,12 +357,12 @@ node scripts\verify-distribution.mjs
 **用户说「更」/「更新 skill」时**（已逐字写进各项目 `AGENTS.md`）：
 
 1. **首选一条命令**：`node .agents/skills/personal-dev-workflow/scripts/update.mjs --project <项目根>`
-   （`--dry-run` 只看差异）。它自己完成"取远端 → 逐字节比对 11 文件 → 有差异才备份到
+   （`--dry-run` 只看差异）。它自己完成"取远端 → 逐字节比对 12 文件 → 有差异才备份到
    `.pdw/skill-upgrade-<YYYYMMDD>/personal-dev-workflow-pre-<版本>/` → 原子替换 → 跑 `doctor`"，
    幂等、不动 `.pdw/config.json`、不删除文件、不 commit/push；无差异只回「已是最新（<版本>）」。
 2. **手工兜底**（脚本不可用或需要人工判断时）：`git clone --depth 1 --branch main https://github.com/satan9394/personal-dev-workflow <临时目录>`，
-   逐文件比 `sha256(远端 11 文件)` 与 `sha256(本地副本)`（缺文件也算差异）；网络不可用才退回本地镜像，并在报告里说明；
-   无差异 → 只回一句「已是最新（<版本>）」；有差异 → 备份 → 用源 11 文件整份替换（保留 `agents/ assets/ references/ scripts/` 四层）
+   逐文件比 `sha256(远端 12 文件)` 与 `sha256(本地副本)`（缺文件也算差异）；网络不可用才退回本地镜像，并在报告里说明；
+   无差异 → 只回一句「已是最新（<版本>）」；有差异 → 备份 → 用源 12 文件整份替换（保留 `agents/ assets/ references/ scripts/` 四层）
    → **不动 `.pdw/config.json`** → 跑 `node .agents/skills/personal-dev-workflow/scripts/pdw.mjs doctor --project <项目根>` → 报告散列与 doctor 结果。
 
 **硬规则（随每个项目的 `pdw-skill-sync` 块下发，改本技能时不要漏）**：更新技能**不动**项目 `.pdw/config.json`；模型、思考档位（`reasoning_effort` / `model#variant`）、调用上限与 `prompt_guidance` 的任何改动都属**项目级配置变更**，必须先给出 diff 与预期效果、等用户明确确认后再落盘（2026-10-18 定，见 D-0089）。备份命名统一为 `.pdw\skill-upgrade-<YYYYMMDD>\config.json.bak-<用途>-<YYYYMMDD>`；2026-10-18 之前遗留的两个旧名文件（`config.json.bak-20261018`、`config.json.bak-pre-commandgota`）保留原名、不重命名，只在文档里记明。
